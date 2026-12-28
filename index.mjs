@@ -1,20 +1,5 @@
-import {
-  createPrivateKey,
-  createPublicKey,
-  generateKeyPairSync,
-  randomUUID,
-  sign,
-  verify,
-} from "node:crypto"
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto"
 import { setTimeout as sleep } from "node:timers/promises"
-
-export function generateMerchantKeys() {
-  const { publicKey, privateKey } = generateKeyPairSync("ed25519")
-  return {
-    publicKey: publicKey.export({ type: "spki", format: "der" }).toString("base64url"),
-    privateKey: privateKey.export({ type: "pkcs8", format: "pem" }),
-  }
-}
 
 function endpoint(input) {
   const url = new URL(input)
@@ -32,22 +17,17 @@ function endpoint(input) {
 
 const now = () => Math.floor(Date.now() / 1000)
 
-export function createPlayTokenServer({ site, game, privateKey, verificationKey }) {
+export function createPlayTokenServer({ site, game, secret }) {
   const { origin } = endpoint(site)
   if (!/^[a-f0-9]{16}$/.test(game)) throw Error("Invalid game ID.")
-  const signer = createPrivateKey(privateKey)
-  const verifier = createPublicKey({
-    key: Buffer.from(verificationKey, "base64url"),
-    format: "der",
-    type: "spki",
-  })
-  if (signer.asymmetricKeyType !== "ed25519" || verifier.asymmetricKeyType !== "ed25519")
-    throw Error("Use Ed25519 keys.")
+  const key = String(secret).trim()
+  if (!/^playtoken_[a-f0-9]{64}$/.test(key))
+    throw Error("Use the secret that your server received when you approved it in Studio.")
+  const sign = (...parts) => createHmac("sha256", key).update(parts.join("\n")).digest("hex")
   async function call(action, input, signal) {
     const body = JSON.stringify(input)
     const timestamp = String(now()),
       nonce = randomUUID()
-    const signed = Buffer.from(["v2", origin, game, action, timestamp, nonce, body].join("\n"))
     const timeout = AbortSignal.timeout(30000)
     const response = await fetch(origin + "/v2/server/" + action + "?game=" + game, {
       method: "POST",
@@ -58,7 +38,7 @@ export function createPlayTokenServer({ site, game, privateKey, verificationKey 
         "content-type": "application/json",
         "playtoken-time": timestamp,
         "playtoken-nonce": nonce,
-        "playtoken-signature": sign(null, signed, signer).toString("base64url"),
+        "playtoken-signature": sign("v2", origin, game, action, timestamp, nonce, body),
       },
     })
     const result = await response.json()
@@ -77,16 +57,13 @@ export function createPlayTokenServer({ site, game, privateKey, verificationKey 
       typeof stamp !== "string" ||
       !/^\d+$/.test(stamp) ||
       Math.abs(now() - Number(stamp)) > 90 ||
-      typeof signature !== "string"
+      !/^[a-f0-9]{64}$/.test(signature)
     )
       throw Error("Missing or expired webhook signature.")
-    const signed = Buffer.concat([
-      Buffer.from("webhook-v2\n" + game + "\n" + stamp + "\n"),
-      Buffer.from(raw),
-    ])
-    if (!verify(null, signed, verifier, Buffer.from(signature, "base64url")))
+    const body = Buffer.from(raw).toString("utf8")
+    if (!timingSafeEqual(Buffer.from(signature), Buffer.from(sign("webhook-v2", game, stamp, body))))
       throw Error("Invalid webhook signature.")
-    const event = JSON.parse(Buffer.from(raw).toString("utf8"))
+    const event = JSON.parse(body)
     if (
       event.game !== game ||
       event.eventId !== event.order ||
@@ -143,14 +120,8 @@ export function createPlayTokenServer({ site, game, privateKey, verificationKey 
   }
 
   return {
-    beginLink: ({ player }) => call("begin", { player }),
-    completeLink: ({ player, link }) => call("complete", { player, link }),
-    async createCheckout(input) {
-      const { player, reference, price, outcomes, weights } = input
-      if ("player" in input && (typeof player !== "string" || !player.trim()))
-        throw Error("Omit player for guest checkout or supply a linked player ID.")
-      return call("create", { player, reference, price, outcomes, weights })
-    },
+    createCheckout: ({ reference, price, outcomes, weights }) =>
+      call("create", { reference, price, outcomes, weights }),
     getCheckout: ({ reference }) => call("get", { reference }),
     getSettlement: ({ reference }) => call("statement", { reference }),
     verifyWebhook,
@@ -159,7 +130,7 @@ export function createPlayTokenServer({ site, game, privateKey, verificationKey 
   }
 }
 
-export async function beginServerConnection({ site, game, publicKey, signal }) {
+export async function beginServerConnection({ site, game, signal }) {
   const { origin } = endpoint(site)
   if (!/^[a-f0-9]{16}$/.test(game)) throw Error("Invalid game ID.")
   async function pair(input) {
@@ -175,7 +146,7 @@ export async function beginServerConnection({ site, game, publicKey, signal }) {
     if (!response.ok) throw Error(body.error || "Could not check the server connection.")
     return body
   }
-  const { code, ticket, expires } = await pair({ publicKey })
+  const { code, ticket, expires } = await pair({})
   const url = origin + "/studio/connect?game=" + game + "#" + code
   async function wait() {
     while (now() < expires) {
