@@ -1,0 +1,23 @@
+{
+  "name": "@playtoken/payments",
+  "version": "0.1.0",
+  "description": "Take USDC payments for your game from a Node server.",
+  "keywords": ["playtoken", "payments", "in-app purchases", "usdc", "game"],
+  "homepage": "https://github.com/playtokenorg/playtoken-payments-node#readme",
+  "bugs": "https://github.com/playtokenorg/playtoken-payments-node/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/playtokenorg/playtoken-payments-node.git"
+  },
+  "license": "MIT",
+  "author": "PlayToken",
+  "type": "module",
+  "exports": "./index.mjs",
+  "files": ["index.mjs", "CHANGELOG.md"],
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
