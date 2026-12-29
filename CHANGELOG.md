@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.7.1
+
+Clarify which network handles checkout and how the editor selection relates to staging.
+
+## 0.7.0
+
+Add signed editor selection and order authorization for the paired Base Sepolia profile in a local sandbox.
+
+## 0.6.0
+
+- Pair a single game once. Call `prepareSimulation` once on a local sandbox and use `selectSimulation` to switch. Bind the simulation listener with `environment: "simulation"`. Real payments remain locked.
+
+## 0.5.0 (unreleased)
+
+- Select a paired Test connection for one editor session with `selectTest`. Read it back with `editorStatus` and pass the confirmed selection to new orders.
+
 ## 0.4.0
 
 - The payment names the item. Give `createCheckout` a `name`, and players read "Pay $4.99 for Red cape". Without it they read "Pay $4.99 in" and the name of your game.
