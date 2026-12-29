@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.0
+
+- The payment names the item. Give `createCheckout` a `name`, and players read "Pay $4.99 for Red cape". Without it they read "Pay $4.99 in" and the name of your game.
+- Give it the `player` too, and a friend who is asked to pay sees who asked. Both are optional, up to 40 letters.
+
+## 0.3.0
+
+- Give a player their money back from Sales in Studio, and your server hears about it. The new `refund` event names the sale's `order` and `reference` and carries its own `eventId`. It comes after the sale was delivered.
+- PlayToken sends `refund` only to servers on this version. Handle it before you update: take the item back, or answer with a 2xx to leave it with the player.
+- Players can ask someone else to pay with a link that works for three days. Your server changes nothing. `expires` in `getCheckout` is then three days away, and `buyer` in the event is the wallet that paid.
+- `getCheckout` returns the status `returned` for a refunded sale.
+- Sell a monthly pass. Give `createCheckout` a `pass`, the player signs once and PlayToken charges every 30 days, 12 times at most. The `pass` event arrives after every payment and when the pass is over, and its `paid` says which.
+
 ## 0.2.0
 
 Version 0.1.0 stops working with PlayToken. Update, then connect your game server once more.

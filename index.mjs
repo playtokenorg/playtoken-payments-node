@@ -16,6 +16,9 @@ function endpoint(input) {
 }
 
 const now = () => Math.floor(Date.now() / 1000)
+const saleEvents = ["checkout.granted", "checkout.refunded"]
+const laterEvents = ["refund", "pass"]
+const isHash = (value) => /^0x[0-9a-f]{64}$/.test(value)
 
 export function createPlayTokenServer({ site, game, secret }) {
   const { origin } = endpoint(site)
@@ -64,11 +67,12 @@ export function createPlayTokenServer({ site, game, secret }) {
     if (!timingSafeEqual(Buffer.from(signature), Buffer.from(sign("webhook-v2", game, stamp, body))))
       throw Error("Invalid webhook signature.")
     const event = JSON.parse(body)
+    const types = event.eventId === event.order ? saleEvents : laterEvents
     if (
       event.game !== game ||
-      event.eventId !== event.order ||
-      !/^0x[0-9a-f]{64}$/.test(event.order) ||
-      !["checkout.granted", "checkout.refunded"].includes(event.type)
+      !isHash(event.eventId) ||
+      !isHash(event.order) ||
+      !types.includes(event.type)
     )
       throw Error("Unexpected PlayToken event.")
     return event
@@ -76,7 +80,7 @@ export function createPlayTokenServer({ site, game, secret }) {
 
   async function deliverNext(url, { signal } = {}) {
     const target = endpoint(url)
-    const envelope = await call("event", {}, signal)
+    const envelope = await call("event", { events: laterEvents }, signal)
     if (!envelope) return null
     const { body, timestamp, signature } = envelope
     const headers = {
@@ -120,8 +124,8 @@ export function createPlayTokenServer({ site, game, secret }) {
   }
 
   return {
-    createCheckout: ({ reference, price, outcomes, weights }) =>
-      call("create", { reference, price, outcomes, weights }),
+    createCheckout: ({ reference, price, name, player, outcomes, weights, pass }) =>
+      call("create", { reference, price, name, player, outcomes, weights, pass }),
     getCheckout: ({ reference }) => call("get", { reference }),
     getSettlement: ({ reference }) => call("statement", { reference }),
     verifyWebhook,

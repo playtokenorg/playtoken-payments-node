@@ -1,6 +1,6 @@
 {
   "name": "@playtoken/payments",
-  "version": "0.2.0",
+  "version": "0.4.0",
   "description": "Take USDC payments for your game from a Node server.",
   "keywords": ["playtoken", "payments", "in-app purchases", "usdc", "game"],
   "homepage": "https://github.com/playtokenorg/playtoken-payments-node#readme",
