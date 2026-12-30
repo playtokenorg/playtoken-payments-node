@@ -17,12 +17,24 @@ function endpoint(input) {
 
 const now = () => Math.floor(Date.now() / 1000)
 const saleEvents = ["checkout.granted", "checkout.refunded"]
-const laterEvents = ["refund", "pass"]
+const laterEvents = ["refund"]
 const isHash = (value) => /^0x[0-9a-f]{64}$/.test(value)
 
-export function createPlayTokenServer({ site, game, secret, environment = "test" }) {
-  if (environment !== "test" && environment !== "simulation") throw Error("Live payments are locked.")
-  const simulation = environment === "simulation"
+async function send(url, options, refused) {
+  let response, result
+  try {
+    response = await fetch(url, options)
+    if (response.status >= 500) throw Error("HTTP " + response.status)
+    result = await response.json()
+  } catch (cause) {
+    const { status } = response ?? {}
+    throw Object.assign(Error("PlayToken did not answer. Try again.", { cause }), status && { status })
+  }
+  if (!response.ok) throw Object.assign(Error(result?.error || refused), { status: response.status })
+  return result
+}
+
+export function createPlayTokenServer({ site, game, secret }) {
   const { origin } = endpoint(site)
   if (!/^[a-f0-9]{16}$/.test(game)) throw Error("Invalid game ID.")
   const key = String(secret).trim()
@@ -30,12 +42,11 @@ export function createPlayTokenServer({ site, game, secret, environment = "test"
     throw Error("Use the secret that your server received when you approved it in Studio.")
   const sign = (...parts) => createHmac("sha256", key).update(parts.join("\n")).digest("hex")
   async function call(action, input, signal) {
-    if (simulation && ["event", "ack", "get", "statement"].includes(action)) input.environment = environment
     const body = JSON.stringify(input)
     const timestamp = String(now()),
       nonce = randomUUID()
     const timeout = AbortSignal.timeout(30000)
-    const response = await fetch(origin + "/v2/server/" + action + "?game=" + game, {
+    return send(origin + "/v2/server/" + action + "?game=" + game, {
       method: "POST",
       redirect: "error",
       body,
@@ -46,13 +57,7 @@ export function createPlayTokenServer({ site, game, secret, environment = "test"
         "playtoken-nonce": nonce,
         "playtoken-signature": sign("v2", origin, game, action, timestamp, nonce, body),
       },
-    })
-    const result = await response.json()
-    if (!response.ok)
-      throw Object.assign(Error(result?.error || "PlayToken request failed."), {
-        status: response.status,
-      })
-    return result
+    }, "PlayToken request failed.")
   }
 
   function verifyWebhook(raw, headers) {
@@ -73,7 +78,6 @@ export function createPlayTokenServer({ site, game, secret, environment = "test"
     const types = event.eventId === event.order ? saleEvents : laterEvents
     if (
       event.game !== game ||
-      (event.environment ?? "test") !== environment ||
       !isHash(event.eventId) ||
       !isHash(event.order) ||
       !types.includes(event.type)
@@ -128,26 +132,8 @@ export function createPlayTokenServer({ site, game, secret, environment = "test"
   }
 
   return {
-    selectLive: ({ chain, contract, coin }, { editor, revision }) =>
-      call("selectEditor", { environment: "live", chain, contract, coin, editor, revision }),
-    authorizeLive: ({ editor, revision }) =>
-      call("authorizeLive", { environment: "live", editor, revision }),
-    prepareSimulation: () => call("prepareSimulation", {}),
-    selectSimulation: ({ chain, simulationContract, coin }, { editor, revision }) =>
-      call("selectEditor", { environment: "simulation", chain, contract: simulationContract, coin, editor, revision }),
-    testProfile: () => call("editorStatus", { environment: "test" }),
-    editorStatus: (editor) => call("editorStatus", { environment: "test", editor }),
-    selectTest: ({ chain, contract, coin }, { editor, revision } = {}) =>
-      call("selectEditor", { environment: "test", chain, contract, coin, editor, revision }),
-    createCheckout: async (order) => {
-      const { reference, price, name, player, outcomes, weights, pass } = order
-      const input = { reference, price, name, player, outcomes, weights, pass }
-      if (!simulation && !Object.hasOwn(order, "selection")) return call("create", input)
-      if (order.selection?.game !== game || order.selection?.environment !== environment)
-        throw Error("Check the current editor selection and try again.")
-      const { editor, revision } = order.selection
-      return call("editorCreate", { ...input, editor, revision, environment })
-    },
+    createCheckout: ({ reference, price, name, player, outcomes, weights }) =>
+      call("create", { reference, price, name, player, outcomes, weights }),
     getCheckout: ({ reference }) => call("get", { reference }),
     getSettlement: ({ reference }) => call("statement", { reference }),
     verifyWebhook,
@@ -161,16 +147,13 @@ export async function beginServerConnection({ site, game, signal }) {
   if (!/^[a-f0-9]{16}$/.test(game)) throw Error("Invalid game ID.")
   async function pair(input) {
     const timeout = AbortSignal.timeout(15000)
-    const response = await fetch(origin + "/v2/pairing", {
+    return send(origin + "/v2/pairing", {
       method: "POST",
       headers: { "content-type": "application/json" },
       redirect: "error",
       body: JSON.stringify({ game, ...input }),
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-    })
-    const body = await response.json()
-    if (!response.ok) throw Error(body.error || "Could not check the server connection.")
-    return body
+    }, "Could not check the server connection.")
   }
   const { code, ticket, expires } = await pair({})
   const url = origin + "/studio/connect?game=" + game + "#" + code

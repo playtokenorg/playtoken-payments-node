@@ -9,7 +9,7 @@ It works with a game made in any engine. It needs Node 22 or newer and has no de
 ## Install
 
 ```bash
-npm install https://github.com/playtokenorg/playtoken-payments-node/releases/download/v0.7.1/playtoken-payments-node-0.7.1.tgz
+npm install https://github.com/playtokenorg/playtoken-payments-node/releases/download/v0.8.0/playtoken-payments-node-0.8.0.tgz
 ```
 
 ## Connect your server
@@ -30,15 +30,6 @@ writeFileSync("playtoken-secret", secret, { mode: 0o600 })
 ```
 
 Keep `playtoken-secret` out of source control. PlayToken never shows the secret again. If you lose it, connect again.
-
-## Switch payment environments
-
-The Unity plugin routes new local editor orders to Anvil in **Test** and Base Sepolia in **Live**. Staging uses Base Sepolia. USDC on either network has no cash value. Mainnet is locked. The Unity editor handles setup and selection. Player builds and independent game servers keep their own connection.
-
-For a game already paired with both networks, keep the two approved clients on your server. Use `selectLive` with the paired Base Sepolia profile and current session on the local client. Before each new Live checkout call `authorizeLive` with that selection. Check that the signed request succeeded and the returned site, game ID, chain 84532, store and token match the approval. Only then use the separate staging client with its own credential. If the selection is stale or the service is unavailable, stop. Never fall back to another network. The staging client returns `test` for its environment. Keep the chain ID with each order to identify its network.
-
-Use a unique reference across the game. Record the environment, game, reference, recipient and terms before requesting checkout. Keep both listeners running with separate inventories. Recover the original order by reference on its original connection. Match every signed delivery to the saved order. Commit the event ID and inventory change together before acknowledging, including for refunds.
-
 
 ## Take a payment
 
@@ -71,24 +62,10 @@ The player can also press **Ask someone to pay** there and send the link to some
 - `checkout.granted`: hand over the item.
 - `checkout.refunded`: a random drop had no result, so the player got the money back. Close the order without an item.
 - `refund`: you gave the player their money back in Studio. Take back the item of that `order`.
-- `pass`: a monthly pass was paid or is over.
 
 The [guide](https://staging.playtoken.io/docs/) walks through every step.
 
 Moving to PlayToken's live site later changes only `site`, `game` and your secret. The package stays the same.
-
-## Sell a monthly pass
-
-```js
-const order = await server.createCheckout({ reference: "pass-1", price: "4.99", pass: "gold-pass", name: "Gold pass" })
-```
-
-Start `listen` before you create the first pass. The player signs once and pays the first 30 days. Then PlayToken charges every 30 days, 12 times at most. Your handler gets a `pass` event after every payment and one more when the pass is over:
-
-- `paid` is true while the pass is paid and false when it is over. Save it with the player of your `reference`.
-- `pass` is the pass ID, `until` is the end of the paid days in Unix seconds and `order` stays the same for the whole pass.
-- A renewal can arrive a moment after `until`, so take the pass away only when `paid` is false.
-- To sell the pass to the player again, create a new order with a new reference.
 
 ## Help
 

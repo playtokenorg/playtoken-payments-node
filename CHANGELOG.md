@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0
+
+- PlayToken sells no monthly passes for now, so `createCheckout` takes no `pass`. No `pass` event arrives. Fixed items and random drops work as before.
+- One connection for one game. `createPlayTokenServer` takes no `environment`, and `selectTest`, `selectLive`, `selectSimulation`, `prepareSimulation`, `authorizeLive`, `testProfile` and `editorStatus` are gone. An event has no `environment`.
+
+## 0.7.2
+
+- When PlayToken is down, every call says "PlayToken did not answer. Try again." instead of a network or JSON parser error. The original error is in `cause`.
+
 ## 0.7.1
 
 Clarify which network handles checkout and how the editor selection relates to staging.
