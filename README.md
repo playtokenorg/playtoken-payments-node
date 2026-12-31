@@ -9,7 +9,7 @@ It works with a game made in any engine. It needs Node 22 or newer and has no de
 ## Install
 
 ```bash
-npm install https://github.com/playtokenorg/playtoken-payments-node/releases/download/v0.8.0/playtoken-payments-node-0.8.0.tgz
+npm install https://github.com/playtokenorg/playtoken-payments-node/releases/download/v0.8.1/playtoken-payments-node-0.8.1.tgz
 ```
 
 ## Connect your server

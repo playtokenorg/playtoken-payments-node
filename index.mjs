@@ -86,11 +86,9 @@ export function createPlayTokenServer({ site, game, secret }) {
     return event
   }
 
-  async function deliverNext(url, { signal } = {}) {
-    const target = endpoint(url)
-    const envelope = await call("event", { events: laterEvents }, signal)
-    if (!envelope) return null
-    const { body, timestamp, signature } = envelope
+  const next = (signal) => call("event", { events: laterEvents }, signal)
+
+  async function hand(target, { body, timestamp, signature }, signal) {
     const headers = {
       "content-type": "application/json",
       "playtoken-time": timestamp,
@@ -112,14 +110,22 @@ export function createPlayTokenServer({ site, game, secret }) {
     return event
   }
 
+  async function deliverNext(url, { signal } = {}) {
+    const target = endpoint(url)
+    const envelope = await next(signal)
+    return envelope && hand(target, envelope, signal)
+  }
+
   async function listen(url, { signal, onError = console.error, onDelivered } = {}) {
-    endpoint(url)
+    const target = endpoint(url)
     let backoff = 500
     while (!signal?.aborted) {
       try {
-        const event = await deliverNext(url, { signal })
-        if (event) await onDelivered?.(event)
+        const envelope = await next(signal)
         backoff = 500
+        if (!envelope) continue
+        const event = await hand(target, envelope, signal)
+        await onDelivered?.(event)
       } catch (error) {
         if (signal?.aborted) return
         await onError(error)

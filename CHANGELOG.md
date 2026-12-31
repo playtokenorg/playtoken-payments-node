@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.1
+
+- One order that your game cannot save no longer slows down the orders after it. `listen` asks for the next order after half a second, and PlayToken offers the refused one again about 15 seconds later.
+- You can run more than one game server for one game. PlayToken gives each order to one of them at a time.
+
 ## 0.8.0
 
 - PlayToken sells no monthly passes for now, so `createCheckout` takes no `pass`. No `pass` event arrives. Fixed items and random drops work as before.
