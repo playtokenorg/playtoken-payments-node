@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.2
+
+Add a working SQLite inventory example for purchases, retries and refunds. Show how to install the reviewed version when the npm tag is behind.
+
 ## 0.8.1
 
 - One order that your game cannot save no longer slows down the orders after it. `listen` asks for the next order after half a second, and PlayToken offers the refused one again about 15 seconds later.

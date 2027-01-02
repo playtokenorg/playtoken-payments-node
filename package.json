@@ -1,6 +1,6 @@
 {
   "name": "@playtoken/payments",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "description": "Take USDC payments for your game from a Node server.",
   "keywords": ["playtoken", "payments", "in-app purchases", "usdc", "game"],
   "homepage": "https://github.com/playtokenorg/playtoken-payments-node#readme",
@@ -13,7 +13,7 @@
   "author": "PlayToken",
   "type": "module",
   "exports": "./index.mjs",
-  "files": ["index.mjs", "CHANGELOG.md"],
+  "files": ["index.mjs", "examples/shop.mjs", "CHANGELOG.md"],
   "engines": {
     "node": ">=22"
   },
